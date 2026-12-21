@@ -31,8 +31,9 @@
       </div>
       <div class="segmented" id="theme-selector" role="group" aria-label="Mode">
         <button data-theme-btn="satellite" class="active">HD Satellite</button>
-        <button data-theme-btn="got">GoT Parchment</button>
-        <button data-theme-btn="obsidian">Obsidian Night</button>
+        <button data-theme-btn="solar">Solar kWh</button>
+        <button data-theme-btn="got">GoT</button>
+        <button data-theme-btn="obsidian">Night</button>
       </div>
     </div>
   </header>
@@ -92,6 +93,19 @@
         <button class="btn-secondary" data-fly="turaif">Turaif</button>
       </div>
       <div id="inspector-readout" class="inspector-box">Click any building to inspect OSM telemetry</div>
+    </div>
+
+    <div class="hud-section timeline-box">
+      <div class="timeline-header">
+        <span class="hud-label">Spatial Height Filter</span>
+        <span id="filter-h-label">All (≥ 0m)</span>
+      </div>
+      <input type="range" id="filter-h-slider" min="0" max="150" value="0" />
+      <div class="btn-row">
+        <button id="btn-metro" class="btn-secondary active">Metro Pulse</button>
+        <button id="btn-export-csv" class="btn-secondary">Export CSV</button>
+        <button id="btn-share" class="btn-secondary">Share Link</button>
+      </div>
     </div>
 
     <div class="hud-section actions-box">

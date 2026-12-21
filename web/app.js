@@ -21,6 +21,24 @@ const THEMES = {
     ambient: 0xcbd5e1,
     ambientIntensity: 1.15,
   },
+  solar: {
+    skyTop: 0x0f172a,
+    skyHorizon: 0x334155,
+    fog: 0x1e293b,
+    fogDensity: 0.00024,
+    useSat: true,
+    ground: 0xffffff,
+    road: 0x38bdf8,
+    lowColor: new THREE.Color(0x3b82f6),
+    midColor: new THREE.Color(0xf59e0b),
+    highColor: new THREE.Color(0xef4444),
+    heroColor: 0xfef08a,
+    heroAccent: 0xef4444,
+    sun: 0xffffff,
+    sunIntensity: 2.2,
+    ambient: 0x94a3b8,
+    ambientIntensity: 1.0,
+  },
   got: {
     skyTop: 0x1c1510,
     skyHorizon: 0x4a3822,
@@ -131,7 +149,7 @@ scene.add(ground);
 const districtGroup = new THREE.Group();
 scene.add(districtGroup);
 
-const shaderUniforms = { uProgress: { value: 0.0 }, uSatMode: { value: 1.0 }, uNight: { value: 0.0 } };
+const shaderUniforms = { uProgress: { value: 0.0 }, uSatMode: { value: 1.0 }, uNight: { value: 0.0 }, uSolarMode: { value: 0.0 }, uMinHeight: { value: 0.0 } };
 let mergedBuildingsMesh = null;
 let roadLines = null;
 const heroGroup = new THREE.Group();
@@ -271,6 +289,8 @@ function buildMergedBuildings(data) {
     shader.uniforms.uProgress = shaderUniforms.uProgress;
     shader.uniforms.uSatMode = shaderUniforms.uSatMode;
     shader.uniforms.uNight = shaderUniforms.uNight;
+    shader.uniforms.uSolarMode = shaderUniforms.uSolarMode;
+    shader.uniforms.uMinHeight = shaderUniforms.uMinHeight;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float aStart;\nuniform float uProgress;\nvarying float vElev;\nvarying vec3 vWorldPos;")
       .replace(
@@ -283,7 +303,7 @@ function buildMergedBuildings(data) {
          vWorldPos = transformed;`
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uSatMode;\nuniform float uNight;\nvarying float vElev;\nvarying vec3 vWorldPos;")
+      .replace("#include <common>", "#include <common>\nuniform float uSatMode;\nuniform float uNight;\nuniform float uSolarMode;\nuniform float uMinHeight;\nvarying float vElev;\nvarying vec3 vWorldPos;")
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -294,7 +314,17 @@ function buildMergedBuildings(data) {
          diffuseColor.rgb *= mix(0.76, 1.08, windowMask) * ao;
          float litCell = step(0.42, fract(sin(floor(vElev / 3.8) * 12.9898 + floor(vWorldPos.x * 0.2) * 78.233) * 43758.5453));
          vec3 nightGlow = vec3(1.0, 0.82, 0.42) * windowMask * litCell * uNight * 1.15;
-         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.35 + nightGlow, uNight * 0.85);`
+         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.35 + nightGlow, uNight * 0.85);
+         if (uSolarMode > 0.5) {
+           float kwh = clamp(vElev / 120.0, 0.0, 1.0);
+           vec3 cLow = vec3(0.18, 0.32, 0.88);
+           vec3 cMid = vec3(0.96, 0.65, 0.08);
+           vec3 cHigh = vec3(0.98, 0.22, 0.18);
+           diffuseColor.rgb = kwh < 0.5 ? mix(cLow, cMid, kwh * 2.0) : mix(cMid, cHigh, (kwh - 0.5) * 2.0);
+         }
+         if (uMinHeight > 0.5 && vElev < uMinHeight) {
+           diffuseColor.rgb *= 0.22;
+         }`
       );
   };
 
@@ -359,6 +389,7 @@ function applyTheme(themeKey) {
   sunLight.intensity = t.sunIntensity;
   hemiLight.intensity = t.ambientIntensity;
   shaderUniforms.uSatMode.value = t.useSat ? 1.0 : 0.0;
+  shaderUniforms.uSolarMode.value = themeKey === "solar" ? 1.0 : 0.0;
   updateGroundTexture(currentZone);
   if (roadLines) {
     roadLines.material.color.setHex(t.road);
@@ -575,9 +606,89 @@ function animate() {
     controls.update();
   }
 
+  if (showMetro) {
+    for (const tr of metroTrains) {
+      const u = (elapsed * tr.speed + tr.offset) % 1.0;
+      const pos = tr.curve.getPointAt(u);
+      const next = tr.curve.getPointAt((u + 0.01) % 1.0);
+      tr.mesh.position.copy(pos);
+      tr.mesh.lookAt(next);
+    }
+  }
+
   renderer.render(scene, camera);
 }
 
-applyTheme("satellite");
-loadZone("olaya");
+// Riyadh Metro Animated 3D Mobility Pulse Layer
+const metroGroup = new THREE.Group();
+const metroTrains = [];
+let showMetro = true;
+const metroCurves = [
+  { color: 0x06b6d4, pts: [[-920, 12, -180], [-250, 14, -40], [0, 16, 0], [320, 14, 90], [920, 12, 240]] },
+  { color: 0xfacc15, pts: [[-220, 12, -920], [-60, 14, -220], [10, 18, 20], [120, 14, 340], [280, 12, 920]] },
+];
+for (const line of metroCurves) {
+  const curve = new THREE.CatmullRomCurve3(line.pts.map((p) => new THREE.Vector3(...p)));
+  const tube = new THREE.Mesh(
+    new THREE.TubeGeometry(curve, 64, 2.6, 8, false),
+    new THREE.MeshBasicMaterial({ color: line.color, transparent: true, opacity: 0.78 })
+  );
+  metroGroup.add(tube);
+  for (let i = 0; i < 3; i++) {
+    const train = new THREE.Mesh(
+      new THREE.BoxGeometry(10, 5, 22),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    metroGroup.add(train);
+    metroTrains.push({ mesh: train, curve, offset: i / 3, speed: 0.045 });
+  }
+}
+scene.add(metroGroup);
+
+document.getElementById("btn-metro").addEventListener("click", (e) => {
+  showMetro = !showMetro;
+  metroGroup.visible = showMetro;
+  e.target.classList.toggle("active", showMetro);
+});
+
+// Spatial Height Filter + CSV Export
+document.getElementById("filter-h-slider").addEventListener("input", (e) => {
+  const minH = Number(e.target.value);
+  shaderUniforms.uMinHeight.value = minH;
+  document.getElementById("filter-h-label").textContent = minH === 0 ? "All (≥ 0m)" : `Towers ≥ ${minH}m`;
+});
+
+document.getElementById("btn-export-csv").addEventListener("click", () => {
+  const data = districtCache.get(currentZone);
+  if (!data) return;
+  const minH = shaderUniforms.uMinHeight.value;
+  const rows = ["osm_id,name,type,height_m,dist_m"];
+  for (const b of data.buildings) {
+    if (b.h >= minH) rows.push(`${b.id},"${(b.n || "").replace(/"/g, "")}",${b.t},${b.h},${b.d}`);
+  }
+  const blob = new Blob([rows.join("\n")], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `riyadh_${currentZone}_min${minH}m.csv`;
+  a.click();
+});
+
+// Shareable Camera Permalink
+document.getElementById("btn-share").addEventListener("click", () => {
+  const sunVal = document.getElementById("sun-slider").value;
+  const hash = `#zone=${currentZone}&theme=${currentTheme}&sun=${sunVal}`;
+  history.replaceState(null, "", hash);
+  navigator.clipboard?.writeText(window.location.href).catch(() => {});
+  document.getElementById("inspector-readout").textContent = `Copied shareable link: ${hash}`;
+});
+
+// Restore from URL hash permalink if present
+const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+const initZone = hashParams.get("zone") || "olaya";
+const initTheme = hashParams.get("theme") || "satellite";
+const initSun = Number(hashParams.get("sun") || 165);
+document.getElementById("sun-slider").value = initSun;
+
+applyTheme(initTheme);
+loadZone(initZone).then(() => updateSunPath(initSun / 10));
 animate();
