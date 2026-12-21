@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="got">
+<html lang="en" data-theme="satellite">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Riyadh GoT 3D Map — KAFD · Olaya · Diriyah</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%231b150f' stroke='%23c99a45' stroke-width='3'/><circle cx='16' cy='16' r='5' fill='%23c99a45'/></svg>" />
+  <title>Riyadh HD 3D Map — Olaya · KAFD · Diriyah</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%230d1524' stroke='%23eab308' stroke-width='3'/><circle cx='16' cy='16' r='5' fill='%23eab308'/></svg>" />
   <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
     {
@@ -20,27 +20,28 @@
 
   <header class="topbar">
     <div class="brand">
-      <span class="eyebrow">OPENSTREETMAP · DUCKDB · RUST · BLENDER</span>
-      <h1>Riyadh 3D Cartographic Atlas</h1>
+      <span class="eyebrow">ESRI HD SATELLITE · OPENSTREETMAP · DUCKDB · RUST · THREE.JS</span>
+      <h1>Riyadh HD 3D Architectural Atlas</h1>
     </div>
     <div class="controls-row">
       <div class="segmented" id="zone-selector" role="group" aria-label="District">
-        <button data-zone="kafd" class="active">KAFD</button>
-        <button data-zone="olaya">Olaya</button>
+        <button data-zone="olaya" class="active">Olaya</button>
+        <button data-zone="kafd">KAFD</button>
         <button data-zone="diriyah">Diriyah</button>
       </div>
-      <div class="segmented" id="theme-selector" role="group" aria-label="Theme">
-        <button data-theme-btn="got" class="active">GoT Parchment</button>
-        <button data-theme-btn="obsidian">Obsidian Gold</button>
+      <div class="segmented" id="theme-selector" role="group" aria-label="Mode">
+        <button data-theme-btn="satellite" class="active">HD Satellite</button>
+        <button data-theme-btn="got">GoT Parchment</button>
+        <button data-theme-btn="obsidian">Obsidian Night</button>
       </div>
     </div>
   </header>
 
   <aside class="hud-panel">
     <div class="hud-section">
-      <div class="hud-label">Active District (2 km²)</div>
-      <div class="hud-title" id="hud-zone-name">Loading KAFD...</div>
-      <div class="hud-coords" id="hud-coords">24.765°N, 46.640°E</div>
+      <div class="hud-label">Active District (2 km² HD Aerial)</div>
+      <div class="hud-title" id="hud-zone-name">Loading Olaya...</div>
+      <div class="hud-coords" id="hud-coords">24.711°N, 46.674°E</div>
     </div>
 
     <div class="metrics-grid">
@@ -75,18 +76,26 @@
     </div>
 
     <div class="hud-section actions-box">
-      <button id="btn-video" class="btn-secondary full">Watch 15s Rendered Flyover (MP4)</button>
+      <button id="btn-video" class="btn-secondary full">Watch 15s HD Cinema Flyover (MP4)</button>
       <a href="./assets/generate_riyadh_got.py" download class="btn-link full">Download Blender bpy Script (.py)</a>
     </div>
+  </aside>
+
+  <aside class="cinema-card" id="cinema-card">
+    <div class="cinema-head">
+      <span>HD Aerial Reference</span>
+      <span class="badge">FLUX HD</span>
+    </div>
+    <img id="cinema-img" src="./assets/cinema_olaya.png" alt="Riyadh HD Aerial Reference" />
   </aside>
 
   <div id="video-modal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
-        <span>Riyadh KAFD — 15s Animated Flyover (24fps H.264)</span>
+        <span>Riyadh HD — 15s Photorealistic Cinema Flyover (1280×720 H.264 + AAC)</span>
         <button id="btn-close-modal" class="btn-close">&times;</button>
       </div>
-      <video id="flyover-video" controls playsinline loop muted>
+      <video id="flyover-video" controls playsinline loop>
         <source src="./assets/riyadh_kafd_flyover_15s.mp4" type="video/mp4" />
       </video>
     </div>

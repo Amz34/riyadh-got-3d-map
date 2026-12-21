@@ -3,117 +3,142 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 const THEMES = {
+  satellite: {
+    skyTop: 0x1d4ed8,
+    skyHorizon: 0xfde68a,
+    fog: 0xd6c7a9,
+    fogDensity: 0.00022,
+    useSat: true,
+    ground: 0xffffff,
+    road: 0xfbbf24,
+    lowColor: new THREE.Color(0xd9cbb8),   // Riyadh warm limestone
+    midColor: new THREE.Color(0xc5d0dc),   // Architectural concrete/glass
+    highColor: new THREE.Color(0x93c5fd),  // Reflective sky-glass towers
+    heroColor: 0xe2e8f0,
+    heroAccent: 0xf59e0b,
+    sun: 0xfff3d6,
+    sunIntensity: 2.6,
+    ambient: 0xcbd5e1,
+    ambientIntensity: 1.15,
+  },
   got: {
-    bg: 0x1b150f,
-    fog: 0x1b150f,
+    skyTop: 0x1c1510,
+    skyHorizon: 0x4a3822,
+    fog: 0x241b12,
+    fogDensity: 0.00034,
+    useSat: false,
     ground: 0xc5ae82,
     road: 0x6e5432,
-    brass: 0xc99a45,
-    lowColor: new THREE.Color(0x9e8159),
-    midColor: new THREE.Color(0xb88f4c),
-    highColor: new THREE.Color(0xdcb052),
+    lowColor: new THREE.Color(0xa68960),
+    midColor: new THREE.Color(0xc29855),
+    highColor: new THREE.Color(0xe0b55c),
     heroColor: 0xe6be63,
+    heroAccent: 0xc99a45,
     sun: 0xffe4b5,
+    sunIntensity: 2.1,
     ambient: 0x8c7355,
+    ambientIntensity: 0.95,
   },
   obsidian: {
-    bg: 0x060910,
-    fog: 0x060910,
+    skyTop: 0x04070e,
+    skyHorizon: 0x111c33,
+    fog: 0x070c17,
+    fogDensity: 0.00034,
+    useSat: false,
     ground: 0x0b101b,
-    road: 0x2a3f66,
-    brass: 0xebb840,
-    lowColor: new THREE.Color(0x1a263d),
-    midColor: new THREE.Color(0x2b4470),
-    highColor: new THREE.Color(0xebb840),
-    heroColor: 0xffcf56,
+    road: 0x3b82f6,
+    lowColor: new THREE.Color(0x1e293b),
+    midColor: new THREE.Color(0x334155),
+    highColor: new THREE.Color(0xfbbf24),
+    heroColor: 0xfcd34d,
+    heroAccent: 0x38bdf8,
     sun: 0xfff0cc,
-    ambient: 0x3b4d71,
+    sunIntensity: 1.9,
+    ambient: 0x475569,
+    ambientIntensity: 0.9,
   },
 };
 
 const container = document.getElementById("canvas-root");
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 14000);
-camera.position.set(760, 440, 760);
+const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 1, 14000);
+camera.position.set(620, 340, 620);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 1.12;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 container.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
-controls.maxPolarAngle = Math.PI * 0.48;
+controls.maxPolarAngle = Math.PI * 0.47;
 controls.minDistance = 110;
-controls.maxDistance = 2800;
+controls.maxDistance = 2400;
 
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
-scene.add(ambientLight);
+// Procedural golden-hour sky dome
+const skyUniforms = {
+  uTop: { value: new THREE.Color(THEMES.satellite.skyTop) },
+  uHorizon: { value: new THREE.Color(THEMES.satellite.skyHorizon) },
+};
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(7500, 32, 20),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: skyUniforms,
+    vertexShader: `varying vec3 vPos; void main() { vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 uTop; uniform vec3 uHorizon; varying vec3 vPos;
+      void main() {
+        float h = clamp(normalize(vPos).y * 1.4, 0.0, 1.0);
+        gl_FragColor = vec4(mix(uHorizon, uTop, pow(h, 0.65)), 1.0);
+      }`,
+  })
+);
+scene.add(skyDome);
 
-const sunLight = new THREE.DirectionalLight(0xffe4b5, 2.0);
-sunLight.position.set(550, 950, 420);
+const hemiLight = new THREE.HemisphereLight(0xfef3c7, 0x334155, 1.1);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xfff3d6, 2.5);
+sunLight.position.set(680, 920, 480);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 100;
+sunLight.shadow.camera.far = 3200;
+sunLight.shadow.camera.left = -1200;
+sunLight.shadow.camera.right = 1200;
+sunLight.shadow.camera.top = 1200;
+sunLight.shadow.camera.bottom = -1200;
+sunLight.shadow.bias = -0.0005;
 scene.add(sunLight);
 
-const rimLight = new THREE.DirectionalLight(0x7aa2f7, 0.55);
-rimLight.position.set(-600, 400, -500);
-scene.add(rimLight);
-
-// Ground parchment base
-const groundGeo = new THREE.CylinderGeometry(1480, 1520, 14, 72);
-const groundMat = new THREE.MeshStandardMaterial({ color: 0xc5ae82, roughness: 0.9, metalness: 0.06 });
+// Ground plane (exact 2000m x 2000m matching our 2km^2 Esri HD satellite crop!)
+const texLoader = new THREE.TextureLoader();
+const satTextures = {};
+const groundGeo = new THREE.PlaneGeometry(2050, 2050);
+const groundMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.04 });
 const ground = new THREE.Mesh(groundGeo, groundMat);
-ground.position.y = -7.5;
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.4;
+ground.receiveShadow = true;
 scene.add(ground);
-
-// Astrolabe brass compass rings & clockwork gears
-const astrolabeGroup = new THREE.Group();
-const brassMat = new THREE.MeshStandardMaterial({ color: 0xc99a45, metalness: 0.82, roughness: 0.25 });
-const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1490, 8, 12, 96), brassMat);
-outerRing.rotation.x = Math.PI / 2;
-outerRing.position.y = 2;
-astrolabeGroup.add(outerRing);
-
-const innerRing = new THREE.Mesh(new THREE.TorusGeometry(1180, 4, 10, 96), brassMat);
-innerRing.rotation.x = Math.PI / 2;
-innerRing.position.y = 1.5;
-astrolabeGroup.add(innerRing);
-
-const gearMeshes = [];
-function makeGear(radius, teeth, x, z) {
-  const shape = new THREE.Shape();
-  for (let i = 0; i < teeth * 2; i++) {
-    const a = (i / (teeth * 2)) * Math.PI * 2;
-    const r = i % 2 === 0 ? radius : radius * 0.88;
-    if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-    else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  shape.closePath();
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: 4, bevelEnabled: false });
-  geo.rotateX(-Math.PI / 2);
-  const mesh = new THREE.Mesh(geo, brassMat);
-  mesh.position.set(x, 0.4, z);
-  astrolabeGroup.add(mesh);
-  gearMeshes.push(mesh);
-}
-makeGear(110, 18, 0, 0);
-makeGear(72, 12, 165, -90);
-makeGear(64, 12, -160, 110);
-scene.add(astrolabeGroup);
 
 const districtGroup = new THREE.Group();
 scene.add(districtGroup);
 
-const shaderUniforms = { uProgress: { value: 0.0 } };
+const shaderUniforms = { uProgress: { value: 0.0 }, uSatMode: { value: 1.0 } };
 let mergedBuildingsMesh = null;
 let roadLines = null;
-let heroGroup = new THREE.Group();
+const heroGroup = new THREE.Group();
 districtGroup.add(heroGroup);
 
-let currentTheme = "got";
-let currentZone = "kafd";
+let currentTheme = "satellite";
+let currentZone = "olaya";
 let animProgress = 0;
 let isPlaying = true;
 let autoOrbit = true;
@@ -128,31 +153,35 @@ function buildHeroLandmarks(zoneKey) {
     c.material?.dispose();
   }
   const t = THEMES[currentTheme];
-  const heroMat = new THREE.MeshStandardMaterial({
+  const glassMat = new THREE.MeshStandardMaterial({
     color: t.heroColor,
-    metalness: 0.78,
-    roughness: 0.22,
-    emissive: currentTheme === "obsidian" ? 0x3b2a08 : 0x1a1204,
+    metalness: currentTheme === "satellite" ? 0.85 : 0.72,
+    roughness: currentTheme === "satellite" ? 0.14 : 0.25,
+  });
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: t.heroAccent,
+    metalness: 0.88,
+    roughness: 0.18,
   });
 
   if (zoneKey === "kafd") {
-    // PIF Tower (385m): tapered hexagonal crystalline core + faceted exoskeleton fins
-    const baseCore = new THREE.Mesh(new THREE.CylinderGeometry(24, 38, 190, 6), heroMat);
+    const baseCore = new THREE.Mesh(new THREE.CylinderGeometry(24, 38, 190, 6), glassMat);
     baseCore.position.set(0, 95, 0);
-    const upperCore = new THREE.Mesh(new THREE.CylinderGeometry(14, 24, 165, 6), heroMat);
+    baseCore.castShadow = true;
+    const upperCore = new THREE.Mesh(new THREE.CylinderGeometry(14, 24, 165, 6), glassMat);
     upperCore.position.set(0, 272.5, 0);
-    const crown = new THREE.Mesh(new THREE.ConeGeometry(14, 42, 6), brassMat);
+    upperCore.castShadow = true;
+    const crown = new THREE.Mesh(new THREE.ConeGeometry(14, 42, 6), accentMat);
     crown.position.set(0, 376, 0);
     heroGroup.add(baseCore, upperCore, crown);
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(3.2, 340, 8), brassMat);
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(2.8, 340, 7), accentMat);
       fin.position.set(Math.cos(a) * 26, 170, Math.sin(a) * 26);
       fin.rotation.y = -a;
       heroGroup.add(fin);
     }
   } else if (zoneKey === "olaya") {
-    // Kingdom Centre (302m): sculpted inverted parabolic catenary arch + skybridge
     const kcShape = new THREE.Shape();
     kcShape.moveTo(-42, 0);
     kcShape.lineTo(42, 0);
@@ -164,29 +193,31 @@ function buildHeroLandmarks(zoneKey) {
     kcShape.quadraticCurveTo(-38, 180, -42, 0);
     const kcGeo = new THREE.ExtrudeGeometry(kcShape, { depth: 34, bevelEnabled: true, bevelThickness: 2, bevelSize: 2, bevelSegments: 2 });
     kcGeo.translate(0, 0, -17);
-    const kcMesh = new THREE.Mesh(kcGeo, heroMat);
-    const skybridge = new THREE.Mesh(new THREE.BoxGeometry(56, 9, 14), brassMat);
+    const kcMesh = new THREE.Mesh(kcGeo, glassMat);
+    kcMesh.castShadow = true;
+    const skybridge = new THREE.Mesh(new THREE.BoxGeometry(56, 9, 14), accentMat);
     skybridge.position.set(0, 294, 0);
     heroGroup.add(kcMesh, skybridge);
 
-    // Al Faisaliah Tower (267m): 4-ribbed tapered pyramid + golden globe + spire
-    const pyr = new THREE.Mesh(new THREE.ConeGeometry(40, 240, 4), heroMat);
+    const pyr = new THREE.Mesh(new THREE.ConeGeometry(40, 240, 4), glassMat);
     pyr.position.set(220, 120, 240);
-    const sphere = new THREE.Mesh(new THREE.SphereGeometry(13, 20, 20), brassMat);
+    pyr.castShadow = true;
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(13, 20, 20), accentMat);
     sphere.position.set(220, 204, 240);
-    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 2.5, 42, 8), brassMat);
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 2.5, 42, 8), accentMat);
     spire.position.set(220, 256, 240);
     heroGroup.add(pyr, sphere, spire);
   } else if (zoneKey === "diriyah") {
-    // At-Turaif Citadel: terraced Najdi mud-brick palaces + corner watchtowers + parapets
+    const mudMat = new THREE.MeshStandardMaterial({ color: 0xc29b6c, roughness: 0.88, metalness: 0.05 });
     for (const [bx, bz, bh] of [[-78, -46, 28], [78, -46, 28], [-78, 54, 26], [78, 54, 26]]) {
-      const tower = new THREE.Mesh(new THREE.CylinderGeometry(12, 17, bh, 10), heroMat);
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(12, 17, bh, 10), mudMat);
       tower.position.set(bx, bh / 2, bz);
+      tower.castShadow = true;
       heroGroup.add(tower);
     }
-    const lowerTerrace = new THREE.Mesh(new THREE.BoxGeometry(156, 12, 100), heroMat);
+    const lowerTerrace = new THREE.Mesh(new THREE.BoxGeometry(156, 12, 100), mudMat);
     lowerTerrace.position.set(0, 6, 4);
-    const upperPalace = new THREE.Mesh(new THREE.BoxGeometry(96, 20, 62), heroMat);
+    const upperPalace = new THREE.Mesh(new THREE.BoxGeometry(96, 20, 62), mudMat);
     upperPalace.position.set(0, 18, 4);
     heroGroup.add(lowerTerrace, upperPalace);
   }
@@ -216,7 +247,7 @@ function buildMergedBuildings(data) {
     const vCount = geo.attributes.position.count;
     const starts = new Float32Array(vCount).fill(b.s);
     const colors = new Float32Array(vCount * 3);
-    const col = b.h >= 80 ? t.highColor : b.h >= 28 ? t.midColor : t.lowColor;
+    const col = b.h >= 65 ? t.highColor : b.h >= 24 ? t.midColor : t.lowColor;
     for (let i = 0; i < vCount; i++) {
       colors[i * 3] = col.r;
       colors[i * 3 + 1] = col.g;
@@ -232,13 +263,13 @@ function buildMergedBuildings(data) {
 
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    metalness: 0.35,
-    roughness: 0.52,
+    metalness: currentTheme === "satellite" ? 0.48 : 0.35,
+    roughness: currentTheme === "satellite" ? 0.34 : 0.52,
   });
 
-  // Custom GLSL vertex + fragment shader: 1 draw call + procedural architectural floor bands & AO!
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uProgress = shaderUniforms.uProgress;
+    shader.uniforms.uSatMode = shaderUniforms.uSatMode;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float aStart;\nuniform float uProgress;\nvarying float vElev;\nvarying vec3 vWorldPos;")
       .replace(
@@ -251,17 +282,21 @@ function buildMergedBuildings(data) {
          vWorldPos = transformed;`
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vElev;\nvarying vec3 vWorldPos;")
+      .replace("#include <common>", "#include <common>\nuniform float uSatMode;\nvarying float vElev;\nvarying vec3 vWorldPos;")
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
-         float floorBand = smoothstep(0.18, 0.26, fract(vElev / 4.2));
-         float ao = mix(0.68, 1.06, clamp(vElev / 65.0, 0.0, 1.0));
-         diffuseColor.rgb *= mix(0.84, 1.04, floorBand) * ao;`
+         float floorBand = smoothstep(0.18, 0.28, fract(vElev / 3.8));
+         float mullion = smoothstep(0.12, 0.22, fract((vWorldPos.x + vWorldPos.z) / 5.5));
+         float windowMask = floorBand * mullion;
+         float ao = mix(0.72, 1.08, clamp(vElev / 55.0, 0.0, 1.0));
+         diffuseColor.rgb *= mix(0.76, 1.08, windowMask) * ao;`
       );
   };
 
   mergedBuildingsMesh = new THREE.Mesh(merged, mat);
+  mergedBuildingsMesh.castShadow = true;
+  mergedBuildingsMesh.receiveShadow = true;
   districtGroup.add(mergedBuildingsMesh);
 }
 
@@ -277,27 +312,54 @@ function buildRoads(roadData) {
   for (const r of roadData.roads) {
     const pts = r.p;
     for (let i = 0; i < pts.length - 1; i++) {
-      positions.push(pts[i][0], 0.6, pts[i][1], pts[i + 1][0], 0.6, pts[i + 1][1]);
+      positions.push(pts[i][0], 0.5, pts[i][1], pts[i + 1][0], 0.5, pts[i + 1][1]);
     }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  const mat = new THREE.LineBasicMaterial({ color: THEMES[currentTheme].road, transparent: true, opacity: 0.72 });
+  const mat = new THREE.LineBasicMaterial({
+    color: THEMES[currentTheme].road,
+    transparent: true,
+    opacity: currentTheme === "satellite" ? 0.35 : 0.72,
+  });
   roadLines = new THREE.LineSegments(geo, mat);
   districtGroup.add(roadLines);
+}
+
+function updateGroundTexture(zoneKey) {
+  const t = THEMES[currentTheme];
+  if (t.useSat) {
+    if (!satTextures[zoneKey]) {
+      const tex = texLoader.load(`./assets/sat_${zoneKey}.jpg`);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      satTextures[zoneKey] = tex;
+    }
+    groundMat.map = satTextures[zoneKey];
+    groundMat.color.setHex(0xffffff);
+  } else {
+    groundMat.map = null;
+    groundMat.color.setHex(t.ground);
+  }
+  groundMat.needsUpdate = true;
 }
 
 function applyTheme(themeKey) {
   currentTheme = themeKey;
   document.documentElement.setAttribute("data-theme", themeKey);
   const t = THEMES[themeKey];
-  scene.background = new THREE.Color(t.bg);
-  scene.fog = new THREE.FogExp2(t.fog, 0.00034);
-  groundMat.color.setHex(t.ground);
-  brassMat.color.setHex(t.brass);
-  ambientLight.color.setHex(t.ambient);
+  skyUniforms.uTop.value.setHex(t.skyTop);
+  skyUniforms.uHorizon.value.setHex(t.skyHorizon);
+  scene.fog = new THREE.FogExp2(t.fog, t.fogDensity);
   sunLight.color.setHex(t.sun);
-  if (roadLines) roadLines.material.color.setHex(t.road);
+  sunLight.intensity = t.sunIntensity;
+  hemiLight.intensity = t.ambientIntensity;
+  shaderUniforms.uSatMode.value = t.useSat ? 1.0 : 0.0;
+  updateGroundTexture(currentZone);
+  if (roadLines) {
+    roadLines.material.color.setHex(t.road);
+    roadLines.material.opacity = t.useSat ? 0.35 : 0.72;
+  }
   if (districtCache.has(currentZone)) {
     buildMergedBuildings(districtCache.get(currentZone));
     buildHeroLandmarks(currentZone);
@@ -312,6 +374,9 @@ function formatVol(v) {
 
 async function loadZone(zoneKey) {
   currentZone = zoneKey;
+  document.getElementById("cinema-img").src = `./assets/cinema_${zoneKey}.png`;
+  updateGroundTexture(zoneKey);
+
   let data = districtCache.get(zoneKey);
   if (!data) {
     const res = await fetch(`./assets/riyadh_${zoneKey}.json`);
@@ -330,7 +395,7 @@ async function loadZone(zoneKey) {
   }
 
   document.getElementById("hud-zone-name").textContent = data.metadata.name;
-  document.getElementById("hud-coords").textContent = `${data.metadata.center[0].toFixed(3)}°N, ${data.metadata.center[1].toFixed(3)}°E · 1 Draw Call`;
+  document.getElementById("hud-coords").textContent = `${data.metadata.center[0].toFixed(3)}°N, ${data.metadata.center[1].toFixed(3)}°E · Esri HD`;
   document.getElementById("m-count").textContent = data.stats.packed_count.toLocaleString();
   document.getElementById("m-maxh").textContent = `${data.stats.max_height_m} m`;
   document.getElementById("m-avgh").textContent = `${data.stats.avg_height_m} m`;
@@ -386,11 +451,12 @@ document.getElementById("btn-orbit").addEventListener("click", (e) => {
 
 const modal = document.getElementById("video-modal");
 const video = document.getElementById("flyover-video");
-document.getElementById("btn-video").addEventListener("click", () => {
+const openVideo = () => {
   modal.classList.remove("hidden");
-  video.muted = false;
   video.play().catch(() => {});
-});
+};
+document.getElementById("btn-video").addEventListener("click", openVideo);
+document.getElementById("cinema-card").addEventListener("click", openVideo);
 document.getElementById("btn-close-modal").addEventListener("click", () => {
   video.pause();
   modal.classList.add("hidden");
@@ -414,16 +480,10 @@ function animate() {
     if (animProgress >= 1) isPlaying = false;
   }
 
-  // Rotate clockwork gears
-  gearMeshes.forEach((g, idx) => {
-    g.rotation.y += dt * (idx % 2 === 0 ? 0.35 : -0.5);
-  });
-
   if (autoOrbit) {
-    // 3-act GoT spline sweep
-    const angle = elapsed * 0.14;
-    const r = 820 - 160 * Math.sin(elapsed * 0.22);
-    const y = 390 + 95 * Math.cos(elapsed * 0.18);
+    const angle = elapsed * 0.13;
+    const r = 740 - 140 * Math.sin(elapsed * 0.22);
+    const y = 340 + 85 * Math.cos(elapsed * 0.18);
     camera.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
     camera.lookAt(0, 65, 0);
   } else {
@@ -433,6 +493,6 @@ function animate() {
   renderer.render(scene, camera);
 }
 
-applyTheme("got");
-loadZone("kafd");
+applyTheme("satellite");
+loadZone("olaya");
 animate();
