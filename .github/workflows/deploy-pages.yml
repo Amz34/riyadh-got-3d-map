@@ -1,4 +1,4 @@
-name: Build & Deploy Riyadh GoT 3D Map to GitHub Pages
+name: Enterprise Build, QA & Deploy Riyadh GoT 3D Map
 
 on:
   push:
@@ -15,17 +15,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test-rust:
+  rust-and-asset-qa:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Run Rust unit tests
+        with:
+          components: clippy
+      - name: Rust unit tests & release build
         working-directory: rust-extruder
-        run: cargo test --locked || cargo test
+        run: |
+          cargo test --locked || cargo test
+          cargo build --release
+      - name: Validate packed district & road JSON assets
+        run: |
+          python3 -c "
+          import json, pathlib
+          for z in ['kafd', 'olaya', 'diriyah']:
+              b = json.loads(pathlib.Path(f'web/assets/riyadh_{z}.json').read_text())
+              assert b['stats']['packed_count'] > 100, f'{z} too few buildings'
+              r = json.loads(pathlib.Path(f'web/assets/riyadh_{z}_roads.json').read_text())
+              assert r['count'] > 10, f'{z} too few roads'
+          print('All 3 districts + road networks validated.')
+          "
 
   deploy:
-    needs: test-rust
+    needs: rust-and-asset-qa
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
