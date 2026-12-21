@@ -1,0 +1,56 @@
+{
+  "name": "Riyadh GoT 3D Map - OSM Refresh & Deploy Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "weeks", "weeksInterval": 1 }]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Weekly OSM Refresh",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.github.com/repos/Amz34/riyadh-got-3d-map/actions/workflows/deploy-pages.yml/dispatches",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [{ "name": "ref", "value": "main" }]
+        },
+        "options": {
+          "timeout": 15000,
+          "retry": { "maxTries": 3, "waitBetweenTries": 2000 }
+        }
+      },
+      "id": "gh-dispatch",
+      "name": "Trigger GitHub Pages Rebuild",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 300],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {},
+      "id": "error-trigger",
+      "name": "Pipeline Error Handler",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [200, 520]
+    }
+  ],
+  "connections": {
+    "Weekly OSM Refresh": {
+      "main": [[{ "node": "Trigger GitHub Pages Rebuild", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "Pipeline Error Handler"
+  }
+}

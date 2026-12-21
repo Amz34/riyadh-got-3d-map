@@ -1,0 +1,17 @@
+{
+  "project": "Riyadh GoT 3D Map",
+  "repository": "https://github.com/Amz34/riyadh-got-3d-map",
+  "live_preview_url": "https://amz34.github.io/riyadh-got-3d-map/",
+  "districts": ["KAFD", "Olaya & Kingdom Centre", "Diriyah & At-Turaif"],
+  "themes": ["GoT Parchment & Bronze", "Obsidian & Gold Telemetry"],
+  "stack": [
+    "OpenStreetMap Overpass API",
+    "DuckDB 2.0.1",
+    "Rust (riyadh-osm-extrude)",
+    "Blender bpy (15s animated rise-from-ground)",
+    "Three.js WebGL",
+    "GitHub Actions + GitHub Pages",
+    "n8n Automation"
+  ],
+  "status": "Deployed"
+}
