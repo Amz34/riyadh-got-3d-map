@@ -136,41 +136,59 @@ function buildHeroLandmarks(zoneKey) {
   });
 
   if (zoneKey === "kafd") {
-    // PIF Tower faceted crystalline spire
-    const spire = new THREE.Mesh(new THREE.CylinderGeometry(16, 36, 385, 6), heroMat);
-    spire.position.set(0, 192.5, 0);
-    heroGroup.add(spire);
-    const crown = new THREE.Mesh(new THREE.ConeGeometry(16, 48, 6), heroMat);
-    crown.position.set(0, 409, 0);
-    heroGroup.add(crown);
+    // PIF Tower (385m): tapered hexagonal crystalline core + faceted exoskeleton fins
+    const baseCore = new THREE.Mesh(new THREE.CylinderGeometry(24, 38, 190, 6), heroMat);
+    baseCore.position.set(0, 95, 0);
+    const upperCore = new THREE.Mesh(new THREE.CylinderGeometry(14, 24, 165, 6), heroMat);
+    upperCore.position.set(0, 272.5, 0);
+    const crown = new THREE.Mesh(new THREE.ConeGeometry(14, 42, 6), brassMat);
+    crown.position.set(0, 376, 0);
+    heroGroup.add(baseCore, upperCore, crown);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(3.2, 340, 8), brassMat);
+      fin.position.set(Math.cos(a) * 26, 170, Math.sin(a) * 26);
+      fin.rotation.y = -a;
+      heroGroup.add(fin);
+    }
   } else if (zoneKey === "olaya") {
-    // Kingdom Centre iconic parabolic skybridge tower
-    const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(22, 302, 42), heroMat);
-    leftLeg.position.set(-28, 151, 0);
-    const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(22, 302, 42), heroMat);
-    rightLeg.position.set(28, 151, 0);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(78, 175, 42), heroMat);
-    base.position.set(0, 87.5, 0);
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(74, 14, 24), heroMat);
-    bridge.position.set(0, 294, 0);
-    heroGroup.add(leftLeg, rightLeg, base, bridge);
+    // Kingdom Centre (302m): sculpted inverted parabolic catenary arch + skybridge
+    const kcShape = new THREE.Shape();
+    kcShape.moveTo(-42, 0);
+    kcShape.lineTo(42, 0);
+    kcShape.quadraticCurveTo(38, 180, 32, 302);
+    kcShape.lineTo(18, 302);
+    kcShape.quadraticCurveTo(16, 190, 0, 178);
+    kcShape.quadraticCurveTo(-16, 190, -18, 302);
+    kcShape.lineTo(-32, 302);
+    kcShape.quadraticCurveTo(-38, 180, -42, 0);
+    const kcGeo = new THREE.ExtrudeGeometry(kcShape, { depth: 34, bevelEnabled: true, bevelThickness: 2, bevelSize: 2, bevelSegments: 2 });
+    kcGeo.translate(0, 0, -17);
+    const kcMesh = new THREE.Mesh(kcGeo, heroMat);
+    const skybridge = new THREE.Mesh(new THREE.BoxGeometry(56, 9, 14), brassMat);
+    skybridge.position.set(0, 294, 0);
+    heroGroup.add(kcMesh, skybridge);
 
-    // Al Faisaliah pyramid + golden sphere
-    const pyr = new THREE.Mesh(new THREE.ConeGeometry(42, 267, 4), heroMat);
-    pyr.position.set(220, 133.5, 240);
-    const sphere = new THREE.Mesh(new THREE.SphereGeometry(14, 16, 16), brassMat);
-    sphere.position.set(220, 212, 240);
-    heroGroup.add(pyr, sphere);
+    // Al Faisaliah Tower (267m): 4-ribbed tapered pyramid + golden globe + spire
+    const pyr = new THREE.Mesh(new THREE.ConeGeometry(40, 240, 4), heroMat);
+    pyr.position.set(220, 120, 240);
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(13, 20, 20), brassMat);
+    sphere.position.set(220, 204, 240);
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 2.5, 42, 8), brassMat);
+    spire.position.set(220, 256, 240);
+    heroGroup.add(pyr, sphere, spire);
   } else if (zoneKey === "diriyah") {
-    // At-Turaif Najdi mud-brick citadel bastions
-    for (const [bx, bz, bh] of [[-70, -40, 26], [70, -40, 26], [-70, 50, 24], [70, 50, 24]]) {
-      const tower = new THREE.Mesh(new THREE.CylinderGeometry(14, 18, bh, 8), heroMat);
+    // At-Turaif Citadel: terraced Najdi mud-brick palaces + corner watchtowers + parapets
+    for (const [bx, bz, bh] of [[-78, -46, 28], [78, -46, 28], [-78, 54, 26], [78, 54, 26]]) {
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(12, 17, bh, 10), heroMat);
       tower.position.set(bx, bh / 2, bz);
       heroGroup.add(tower);
     }
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(140, 16, 90), heroMat);
-    wall.position.set(0, 8, 5);
-    heroGroup.add(wall);
+    const lowerTerrace = new THREE.Mesh(new THREE.BoxGeometry(156, 12, 100), heroMat);
+    lowerTerrace.position.set(0, 6, 4);
+    const upperPalace = new THREE.Mesh(new THREE.BoxGeometry(96, 20, 62), heroMat);
+    upperPalace.position.set(0, 18, 4);
+    heroGroup.add(lowerTerrace, upperPalace);
   }
 }
 
@@ -218,17 +236,28 @@ function buildMergedBuildings(data) {
     roughness: 0.52,
   });
 
-  // Custom GLSL vertex shader: 1 draw call for all 2,663+ buildings!
+  // Custom GLSL vertex + fragment shader: 1 draw call + procedural architectural floor bands & AO!
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uProgress = shaderUniforms.uProgress;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float aStart;\nuniform float uProgress;")
+      .replace("#include <common>", "#include <common>\nattribute float aStart;\nuniform float uProgress;\nvarying float vElev;\nvarying vec3 vWorldPos;")
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
          float localT = clamp((uProgress - aStart) / 0.28, 0.0, 1.0);
          float eased = 1.0 - pow(1.0 - localT, 3.0);
-         transformed.y *= max(0.002, eased);`
+         transformed.y *= max(0.002, eased);
+         vElev = transformed.y;
+         vWorldPos = transformed;`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vElev;\nvarying vec3 vWorldPos;")
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+         float floorBand = smoothstep(0.18, 0.26, fract(vElev / 4.2));
+         float ao = mix(0.68, 1.06, clamp(vElev / 65.0, 0.0, 1.0));
+         diffuseColor.rgb *= mix(0.84, 1.04, floorBand) * ao;`
       );
   };
 
