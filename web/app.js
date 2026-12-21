@@ -606,50 +606,8 @@ function animate() {
     controls.update();
   }
 
-  if (showMetro) {
-    for (const tr of metroTrains) {
-      const u = (elapsed * tr.speed + tr.offset) % 1.0;
-      const pos = tr.curve.getPointAt(u);
-      const next = tr.curve.getPointAt((u + 0.01) % 1.0);
-      tr.mesh.position.copy(pos);
-      tr.mesh.lookAt(next);
-    }
-  }
-
   renderer.render(scene, camera);
 }
-
-// Riyadh Metro Animated 3D Mobility Pulse Layer
-const metroGroup = new THREE.Group();
-const metroTrains = [];
-let showMetro = true;
-const metroCurves = [
-  { color: 0x06b6d4, pts: [[-920, 12, -180], [-250, 14, -40], [0, 16, 0], [320, 14, 90], [920, 12, 240]] },
-  { color: 0xfacc15, pts: [[-220, 12, -920], [-60, 14, -220], [10, 18, 20], [120, 14, 340], [280, 12, 920]] },
-];
-for (const line of metroCurves) {
-  const curve = new THREE.CatmullRomCurve3(line.pts.map((p) => new THREE.Vector3(...p)));
-  const tube = new THREE.Mesh(
-    new THREE.TubeGeometry(curve, 64, 2.6, 8, false),
-    new THREE.MeshBasicMaterial({ color: line.color, transparent: true, opacity: 0.78 })
-  );
-  metroGroup.add(tube);
-  for (let i = 0; i < 3; i++) {
-    const train = new THREE.Mesh(
-      new THREE.BoxGeometry(10, 5, 22),
-      new THREE.MeshBasicMaterial({ color: 0xffffff })
-    );
-    metroGroup.add(train);
-    metroTrains.push({ mesh: train, curve, offset: i / 3, speed: 0.045 });
-  }
-}
-scene.add(metroGroup);
-
-document.getElementById("btn-metro").addEventListener("click", (e) => {
-  showMetro = !showMetro;
-  metroGroup.visible = showMetro;
-  e.target.classList.toggle("active", showMetro);
-});
 
 // Spatial Height Filter + CSV Export
 document.getElementById("filter-h-slider").addEventListener("input", (e) => {
