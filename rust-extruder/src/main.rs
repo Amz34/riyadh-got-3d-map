@@ -162,6 +162,23 @@ fn main() {
 
     let out_json = serde_json::to_string(&packed).expect("failed to serialize packed mesh");
     fs::write(out_path, out_json).expect("failed to write output json");
+
+    // Also emit compact little-endian Float32 binary summary buffer (.bin) for high-scale WebWorker streaming
+    if args.iter().any(|a| a == "--binary") {
+        let bin_path = out_path.with_extension("bin");
+        let mut buf: Vec<u8> = Vec::with_capacity(packed.buildings.len() * 16 + 4);
+        buf.extend_from_slice(&(packed.buildings.len() as u32).to_le_bytes());
+        for b in &packed.buildings {
+            let cx = b.p.first().map(|p| p[0] as f32).unwrap_or(0.0);
+            let cz = b.p.first().map(|p| p[1] as f32).unwrap_or(0.0);
+            buf.extend_from_slice(&cx.to_le_bytes());
+            buf.extend_from_slice(&cz.to_le_bytes());
+            buf.extend_from_slice(&(b.h as f32).to_le_bytes());
+            buf.extend_from_slice(&(b.s as f32).to_le_bytes());
+        }
+        fs::write(&bin_path, &buf).expect("failed to write binary buffer");
+    }
+
     println!(
         "[rust-extruder] {} -> {} ({} buildings, vol {:.0} m^3, max_h {:.1}m)",
         col.metadata.zone,

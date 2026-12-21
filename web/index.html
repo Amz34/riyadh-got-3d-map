@@ -65,6 +65,14 @@
 
     <div class="hud-section timeline-box">
       <div class="timeline-header">
+        <span class="hud-label">Riyadh Sun-Path (AST)</span>
+        <span id="sun-time-label">16:30 Golden Hour</span>
+      </div>
+      <input type="range" id="sun-slider" min="60" max="220" value="165" />
+    </div>
+
+    <div class="hud-section timeline-box">
+      <div class="timeline-header">
         <span class="hud-label">Rise-from-Ground Sequence</span>
         <span id="timeline-pct">0%</span>
       </div>
@@ -73,6 +81,17 @@
         <button id="btn-play" class="btn-primary">Replay 15s Rise</button>
         <button id="btn-orbit" class="btn-secondary active">Auto-Orbit</button>
       </div>
+    </div>
+
+    <div class="hud-section">
+      <div class="hud-label">Landmark Fly-To & Inspector</div>
+      <div class="btn-row" id="landmark-row">
+        <button class="btn-secondary" data-fly="kc">Kingdom</button>
+        <button class="btn-secondary" data-fly="faisaliah">Faisaliah</button>
+        <button class="btn-secondary" data-fly="pif">PIF</button>
+        <button class="btn-secondary" data-fly="turaif">Turaif</button>
+      </div>
+      <div id="inspector-readout" class="inspector-box">Click any building to inspect OSM telemetry</div>
     </div>
 
     <div class="hud-section actions-box">

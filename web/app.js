@@ -131,7 +131,7 @@ scene.add(ground);
 const districtGroup = new THREE.Group();
 scene.add(districtGroup);
 
-const shaderUniforms = { uProgress: { value: 0.0 }, uSatMode: { value: 1.0 } };
+const shaderUniforms = { uProgress: { value: 0.0 }, uSatMode: { value: 1.0 }, uNight: { value: 0.0 } };
 let mergedBuildingsMesh = null;
 let roadLines = null;
 const heroGroup = new THREE.Group();
@@ -270,6 +270,7 @@ function buildMergedBuildings(data) {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uProgress = shaderUniforms.uProgress;
     shader.uniforms.uSatMode = shaderUniforms.uSatMode;
+    shader.uniforms.uNight = shaderUniforms.uNight;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float aStart;\nuniform float uProgress;\nvarying float vElev;\nvarying vec3 vWorldPos;")
       .replace(
@@ -282,7 +283,7 @@ function buildMergedBuildings(data) {
          vWorldPos = transformed;`
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uSatMode;\nvarying float vElev;\nvarying vec3 vWorldPos;")
+      .replace("#include <common>", "#include <common>\nuniform float uSatMode;\nuniform float uNight;\nvarying float vElev;\nvarying vec3 vWorldPos;")
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -290,7 +291,10 @@ function buildMergedBuildings(data) {
          float mullion = smoothstep(0.12, 0.22, fract((vWorldPos.x + vWorldPos.z) / 5.5));
          float windowMask = floorBand * mullion;
          float ao = mix(0.72, 1.08, clamp(vElev / 55.0, 0.0, 1.0));
-         diffuseColor.rgb *= mix(0.76, 1.08, windowMask) * ao;`
+         diffuseColor.rgb *= mix(0.76, 1.08, windowMask) * ao;
+         float litCell = step(0.42, fract(sin(floor(vElev / 3.8) * 12.9898 + floor(vWorldPos.x * 0.2) * 78.233) * 43758.5453));
+         vec3 nightGlow = vec3(1.0, 0.82, 0.42) * windowMask * litCell * uNight * 1.15;
+         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.35 + nightGlow, uNight * 0.85);`
       );
   };
 
@@ -447,6 +451,87 @@ document.getElementById("btn-play").addEventListener("click", () => {
 document.getElementById("btn-orbit").addEventListener("click", (e) => {
   autoOrbit = !autoOrbit;
   e.target.classList.toggle("active", autoOrbit);
+});
+
+// Sun-Path Time-of-Day controller (06:00 -> 22:00 AST)
+function updateSunPath(hourFloat) {
+  const hh = Math.floor(hourFloat);
+  const mm = Math.round((hourFloat - hh) * 60);
+  const label = hourFloat >= 18.5 ? "Riyadh Night" : hourFloat >= 16.0 ? "Golden Hour" : hourFloat <= 8.0 ? "Dawn" : "Desert Day";
+  document.getElementById("sun-time-label").textContent = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")} ${label}`;
+
+  const elev = Math.sin(Math.max(0.02, (hourFloat - 6.0) / 12.5) * Math.PI);
+  const az = ((hourFloat - 6.0) / 12.0) * Math.PI;
+  sunLight.position.set(Math.cos(az) * 950, Math.max(80, elev * 1050), Math.sin(az) * 650);
+
+  const nightFactor = Math.max(0, Math.min(1, (hourFloat - 17.5) / 2.0));
+  shaderUniforms.uNight.value = nightFactor;
+
+  if (currentTheme === "satellite") {
+    const dayTop = new THREE.Color(0x1d4ed8);
+    const nightTop = new THREE.Color(0x040712);
+    const dayHor = new THREE.Color(hourFloat >= 16.0 ? 0xf59e0b : 0xfde68a);
+    const nightHor = new THREE.Color(0x0f172a);
+    skyUniforms.uTop.value.copy(dayTop).lerp(nightTop, nightFactor);
+    skyUniforms.uHorizon.value.copy(dayHor).lerp(nightHor, nightFactor);
+    sunLight.intensity = 2.6 * (1 - nightFactor * 0.72);
+    hemiLight.intensity = 1.15 * (1 - nightFactor * 0.65);
+  }
+}
+
+document.getElementById("sun-slider").addEventListener("input", (e) => {
+  updateSunPath(Number(e.target.value) / 10);
+});
+
+// Landmark Fly-To Presets
+const LANDMARKS = {
+  kc: { zone: "olaya", cam: [220, 210, 260], target: [0, 140, 0], label: "Kingdom Centre (302m · Inverted Parabolic Arch)" },
+  faisaliah: { zone: "olaya", cam: [430, 190, 420], target: [220, 130, 240], label: "Al Faisaliah Tower (267m · Pyramid & Golden Globe)" },
+  pif: { zone: "kafd", cam: [260, 260, 280], target: [0, 180, 0], label: "PIF Tower KAFD (385m · Faceted Crystalline Spire)" },
+  turaif: { zone: "diriyah", cam: [210, 120, 210], target: [0, 18, 0], label: "At-Turaif Citadel (UNESCO Najdi Mud-Brick Heritage)" },
+};
+
+document.querySelectorAll("#landmark-row button").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const lm = LANDMARKS[btn.dataset.fly];
+    if (!lm) return;
+    autoOrbit = false;
+    document.getElementById("btn-orbit").classList.remove("active");
+    if (currentZone !== lm.zone) {
+      document.querySelectorAll("#zone-selector button").forEach((b) => b.classList.toggle("active", b.dataset.zone === lm.zone));
+      await loadZone(lm.zone);
+    }
+    camera.position.set(...lm.cam);
+    controls.target.set(...lm.target);
+    controls.update();
+    document.getElementById("inspector-readout").textContent = lm.label;
+  });
+});
+
+// Raycast Building Inspector on Click
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+renderer.domElement.addEventListener("click", (ev) => {
+  pointer.x = (ev.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(ev.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObject(ground);
+  if (!hits.length || !districtCache.has(currentZone)) return;
+  const pt = hits[0].point;
+  const buildings = districtCache.get(currentZone).buildings;
+  let best = null;
+  let bestD = 90;
+  for (const b of buildings) {
+    if (!b.p || !b.p.length) continue;
+    const dx = b.p[0][0] - pt.x;
+    const dz = b.p[0][1] - pt.z;
+    const d = Math.hypot(dx, dz);
+    if (d < bestD) { bestD = d; best = b; }
+  }
+  const el = document.getElementById("inspector-readout");
+  if (best) {
+    el.textContent = `OSM #${best.id} · ${best.n || best.t} · Height: ${best.h}m · Dist: ${best.d}m`;
+  }
 });
 
 const modal = document.getElementById("video-modal");
